@@ -1,0 +1,12 @@
+[submodule "Android"]
+	path = Android
+	url = https://github.com/winuwind/Shelf.git
+[submodule "UserAndModerationService"]
+	path = UserAndModerationService
+	url = https://github.com/alina965/shelf-user-and-moderation-services.git
+[submodule "CatalogService"]
+	path = CatalogService
+	url = https://github.com/Uvanko1/CatalogService.git
+[submodule "CommunityService"]
+	path = CommunityService
+	url = https://github.com/MjolnirQ/Community.git
