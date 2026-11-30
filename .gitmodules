@@ -10,3 +10,6 @@
 [submodule "CommunityService"]
 	path = CommunityService
 	url = https://github.com/MjolnirQ/Community.git
+[submodule "IOS"]
+	path = IOS
+	url = https://github.com/a-ilgunov/Shelf-IOS-client
