@@ -13,3 +13,6 @@
 [submodule "IOS"]
 	path = IOS
 	url = https://github.com/a-ilgunov/Shelf-IOS-client
+[submodule "CollectionService"]
+	path = CollectionService
+	url = https://github.com/Uvanko1/CollectionService.git
