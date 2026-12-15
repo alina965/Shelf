@@ -1,0 +1,7 @@
+services:
+  nginx:
+    ports: !override
+      - "${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_TLS_PORT:-443}:8080"
+    volumes:
+      - ./nginx/server.tls.conf:/etc/nginx/shelf-server.conf:ro
+      - ${TLS_DIR:?Set TLS_DIR to a directory with fullchain.pem and privkey.pem}:/etc/nginx/tls:ro

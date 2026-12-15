@@ -1,0 +1,21 @@
+services:
+  nginx:
+    volumes:
+      - ./nginx/messaging.routes.conf:/etc/nginx/shelf-messaging.conf:ro
+
+  messaging:
+    image: ${MESSAGING_IMAGE:-shelf-messaging:local}
+    restart: unless-stopped
+    networks: [app, db]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: ${MESSAGING_ENV_FILE:-./env/empty.env}
+    environment:
+      PORT: "8080"
+      USER_BASE_URL: http://user:8080
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: messaging_db
+      DB_USER: shelf_messaging
+      DB_PASSWORD: ${MESSAGING_DB_PASSWORD:?Set MESSAGING_DB_PASSWORD in .env}

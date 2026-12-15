@@ -1,0 +1,174 @@
+name: shelf
+
+x-api: &api
+  restart: unless-stopped
+  networks: [app, db]
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-postgres-client: &postgres-client
+  PGHOST: postgres
+  PGPORT: "5432"
+
+x-sql-migration: &sql-migration
+  image: postgres:16-alpine
+  networks: [db]
+  depends_on:
+    postgres:
+      condition: service_healthy
+  command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/migrations/init.sql"]
+
+services:
+  nginx:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    networks: [app]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/server.local.conf:/etc/nginx/shelf-server.conf:ro
+      - ./nginx/proxy.conf:/etc/nginx/shelf-proxy.conf:ro
+      - ./nginx/messaging.disabled.conf:/etc/nginx/shelf-messaging.conf:ro
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [db]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      COLLECTION_DB_PASSWORD: ${COLLECTION_DB_PASSWORD:?Set COLLECTION_DB_PASSWORD in .env}
+      COMMUNITY_DB_PASSWORD: ${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env}
+      MODERATION_DB_PASSWORD: ${MODERATION_DB_PASSWORD:?Set MODERATION_DB_PASSWORD in .env}
+      MESSAGING_DB_PASSWORD: ${MESSAGING_DB_PASSWORD:-}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-shelf.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  user-migrate:
+    <<: *sql-migration
+    environment:
+      <<: *postgres-client
+      PGDATABASE: user_db
+      PGUSER: shelf_user
+      PGPASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+    volumes:
+      - ../UserAndModerationService/user-service/migrations/000001_init.sql:/migrations/init.sql:ro
+
+  user:
+    <<: *api
+    image: ${USER_IMAGE:-shelf-user:local}
+    build: ../UserAndModerationService/user-service
+    depends_on:
+      user-migrate:
+        condition: service_completed_successfully
+    env_file: ${USER_ENV_FILE:-./env/empty.env}
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: "postgres://shelf_user:${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}@postgres:5432/user_db?sslmode=disable"
+      JWT_SECRET: ${USER_JWT_SECRET:?Set USER_JWT_SECRET in .env}
+      INTERNAL_SERVICE_TOKENS: >-
+        {"community":"${COMMUNITY_USER_TOKEN:?Set COMMUNITY_USER_TOKEN in .env}","moderation":"${MODERATION_USER_TOKEN:?Set MODERATION_USER_TOKEN in .env}"}
+
+  catalog:
+    <<: *api
+    image: ${CATALOG_IMAGE:-shelf-catalog:local}
+    build:
+      context: ../CatalogService/CatalogService
+      dockerfile: ../../deploy/dotnet.Dockerfile
+      args:
+        PROJECT: CatalogService
+    env_file: ${CATALOG_ENV_FILE:-./env/empty.env}
+    environment:
+      ConnectionStrings__CatalogDatabase: "Host=postgres;Port=5432;Database=catalog_db;Username=shelf_catalog;Password=${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}"
+      ObjectStorage__ServiceUrl: ${CATALOG_S3_ENDPOINT:-http://127.0.0.1:9}
+      ObjectStorage__Region: ${CATALOG_S3_REGION:-ru-central1}
+      ObjectStorage__BucketName: ${CATALOG_S3_BUCKET:-}
+      ObjectStorage__AccessKeyId: ${CATALOG_S3_ACCESS_KEY_ID:-local-storage-disabled}
+      ObjectStorage__SecretAccessKey: ${CATALOG_S3_SECRET_ACCESS_KEY:-local-storage-disabled}
+
+  collection:
+    <<: *api
+    image: ${COLLECTION_IMAGE:-shelf-collection:local}
+    build:
+      context: ../CollectionService
+      dockerfile: ../deploy/dotnet.Dockerfile
+      args:
+        PROJECT: CollectionService
+    env_file: ${COLLECTION_ENV_FILE:-./env/empty.env}
+    environment:
+      ConnectionStrings__CollectionDatabase: "Host=postgres;Port=5432;Database=collection_db;Username=shelf_collection;Password=${COLLECTION_DB_PASSWORD:?Set COLLECTION_DB_PASSWORD in .env}"
+      CatalogService__BaseUrl: http://catalog:8080
+      CatalogService__ResolveCatalogObjectsEndpoint: /internal/catalog/objects/resolve
+      CatalogService__ServiceToken: ${COLLECTION_CATALOG_TOKEN:-}
+      UserService__BaseUrl: http://user:8080
+
+  community:
+    <<: *api
+    image: ${COMMUNITY_IMAGE:-shelf-community:local}
+    build:
+      context: ../CommunityService
+      dockerfile: ../deploy/community.Dockerfile
+    env_file: ${COMMUNITY_ENV_FILE:-./env/empty.env}
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/community_db
+      SPRING_DATASOURCE_USERNAME: shelf_community
+      SPRING_DATASOURCE_PASSWORD: ${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env}
+      SERVICE_TOKEN: ${COMMUNITY_USER_TOKEN:?Set COMMUNITY_USER_TOKEN in .env}
+      AWS_ACCESS_KEY_ID: ${COMMUNITY_S3_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${COMMUNITY_S3_SECRET_ACCESS_KEY:-}
+    command:
+      - --service.user-service.url=http://user:8080
+      - --service.catalog-service.url=http://catalog:8080
+      - --s3.base-url=${COMMUNITY_S3_ENDPOINT:-http://127.0.0.1:9}
+      - --s3.region=${COMMUNITY_S3_REGION:-ru-central1}
+      - --s3.bucket=${COMMUNITY_S3_BUCKET:-community-images}
+    volumes:
+      - community-storage:/app/storage
+
+  moderation-migrate:
+    <<: *sql-migration
+    environment:
+      <<: *postgres-client
+      PGDATABASE: moderation_db
+      PGUSER: shelf_moderation
+      PGPASSWORD: ${MODERATION_DB_PASSWORD:?Set MODERATION_DB_PASSWORD in .env}
+    volumes:
+      - ../UserAndModerationService/moderation-service/migrations/000001_init.sql:/migrations/init.sql:ro
+
+  moderation:
+    <<: *api
+    image: ${MODERATION_IMAGE:-shelf-moderation:local}
+    build: ../UserAndModerationService/moderation-service
+    depends_on:
+      moderation-migrate:
+        condition: service_completed_successfully
+    env_file: ${MODERATION_ENV_FILE:-./env/empty.env}
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: "postgres://shelf_moderation:${MODERATION_DB_PASSWORD:?Set MODERATION_DB_PASSWORD in .env}@postgres:5432/moderation_db?sslmode=disable"
+      USER_SERVICE_URL: http://user:8080
+      USER_SERVICE_TOKEN: ${MODERATION_USER_TOKEN:?Set MODERATION_USER_TOKEN in .env}
+      CATALOG_SERVICE_URL: http://catalog:8080
+      CATALOG_SERVICE_TOKEN: ${MODERATION_CATALOG_TOKEN:?Set MODERATION_CATALOG_TOKEN in .env}
+
+networks:
+  app: {}
+  db:
+    internal: true
+
+volumes:
+  postgres-data: {}
+  community-storage: {}
