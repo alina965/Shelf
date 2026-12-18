@@ -1,0 +1,104 @@
+name: Shelf backend
+
+on:
+  push:
+    branches: [develop]
+    tags: ['shelf-build-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out Shelf
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'develop' || github.sha }}
+          persist-credentials: false
+
+      - name: Fetch pinned backend submodules
+        run: |
+          revision=$(git rev-parse HEAD)
+          if [[ "$GITHUB_REF" == refs/tags/* && "$revision" != "$(git ls-remote origin refs/heads/develop | cut -f1)" ]]; then
+            echo "::error::Manual build tags must point to the current develop commit."
+            exit 1
+          fi
+          modules=(UserAndModerationService CatalogService CollectionService CommunityService)
+          git submodule update --init --recursive -- "${modules[@]}"
+          git submodule status --recursive -- "${modules[@]}" | tee "$RUNNER_TEMP/submodules"
+          if grep -q '^[+U-]' "$RUNNER_TEMP/submodules"; then
+            echo "::error::Backend submodule revisions do not match Shelf."
+            exit 1
+          fi
+          {
+            echo "SHELF_SOURCE=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            echo "SHELF_REGISTRY=ghcr.io/${GITHUB_REPOSITORY,,}"
+            echo "SHELF_REVISION=$revision"
+            echo "SHELF_VERSION=sha-$revision-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare the runtime bundle and separate test credentials
+        run: |
+          bash deploy/ci/bundle.sh "$RUNNER_TEMP/bundle"
+          cp -R "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/test"
+          cd "$RUNNER_TEMP/test"
+          sh init-env.sh
+          docker compose config --quiet
+          docker compose pull postgres nginx
+
+      - name: Build User, Moderation, Catalog, Collection and Community
+        run: |
+          docker compose --progress plain --env-file "$RUNNER_TEMP/test/.env" \
+            -f deploy/compose.yaml -f deploy/compose.override.yaml \
+            -f "$RUNNER_TEMP/bundle/compose.override.yaml" build \
+            user moderation catalog collection community
+
+      - name: Test migrations, repeat startup and Nginx routes without sources
+        run: bash deploy/ci/smoke.sh "$RUNNER_TEMP/test"
+
+      - name: Publish the tested images to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/registry-auth"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          for service in user moderation catalog collection community; do
+            image="$SHELF_REGISTRY/$service:$SHELF_VERSION"
+            echo "::group::Push $service"
+            docker push "$image"
+            echo "::endgroup::"
+          done
+
+      - name: Upload the tested Compose bundle
+        id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shelf-${{ env.SHELF_VERSION }}
+          path: ${{ runner.temp }}/bundle/
+          include-hidden-files: true
+          if-no-files-found: error
+
+      - name: Link source revision and bundle
+        env:
+          BUNDLE_URL: ${{ steps.bundle.outputs.artifact-url }}
+        run: |
+          {
+            echo "### [Download Shelf for Docker Compose]($BUNDLE_URL)"
+            echo "[Shelf commit $SHELF_REVISION]($SHELF_SOURCE/commit/$SHELF_REVISION)"
+            echo
+            echo '~~~'
+            docker compose -f "$RUNNER_TEMP/bundle/compose.override.yaml" config --images
+            cat "$RUNNER_TEMP/submodules"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"

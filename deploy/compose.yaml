@@ -63,12 +63,11 @@ services:
       PGUSER: shelf_user
       PGPASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
     volumes:
-      - ../UserAndModerationService/user-service/migrations/000001_init.sql:/migrations/init.sql:ro
+      - ./migrations/user.sql:/migrations/init.sql:ro
 
   user:
     <<: *api
     image: ${USER_IMAGE:-shelf-user:local}
-    build: ../UserAndModerationService/user-service
     depends_on:
       user-migrate:
         condition: service_completed_successfully
@@ -83,11 +82,6 @@ services:
   catalog:
     <<: *api
     image: ${CATALOG_IMAGE:-shelf-catalog:local}
-    build:
-      context: ../CatalogService/CatalogService
-      dockerfile: ../../deploy/dotnet.Dockerfile
-      args:
-        PROJECT: CatalogService
     env_file: ${CATALOG_ENV_FILE:-./env/empty.env}
     environment:
       ConnectionStrings__CatalogDatabase: "Host=postgres;Port=5432;Database=catalog_db;Username=shelf_catalog;Password=${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}"
@@ -100,11 +94,6 @@ services:
   collection:
     <<: *api
     image: ${COLLECTION_IMAGE:-shelf-collection:local}
-    build:
-      context: ../CollectionService
-      dockerfile: ../deploy/dotnet.Dockerfile
-      args:
-        PROJECT: CollectionService
     env_file: ${COLLECTION_ENV_FILE:-./env/empty.env}
     environment:
       ConnectionStrings__CollectionDatabase: "Host=postgres;Port=5432;Database=collection_db;Username=shelf_collection;Password=${COLLECTION_DB_PASSWORD:?Set COLLECTION_DB_PASSWORD in .env}"
@@ -116,9 +105,6 @@ services:
   community:
     <<: *api
     image: ${COMMUNITY_IMAGE:-shelf-community:local}
-    build:
-      context: ../CommunityService
-      dockerfile: ../deploy/community.Dockerfile
     env_file: ${COMMUNITY_ENV_FILE:-./env/empty.env}
     environment:
       SERVER_PORT: "8080"
@@ -146,12 +132,11 @@ services:
       PGUSER: shelf_moderation
       PGPASSWORD: ${MODERATION_DB_PASSWORD:?Set MODERATION_DB_PASSWORD in .env}
     volumes:
-      - ../UserAndModerationService/moderation-service/migrations/000001_init.sql:/migrations/init.sql:ro
+      - ./migrations/moderation.sql:/migrations/init.sql:ro
 
   moderation:
     <<: *api
     image: ${MODERATION_IMAGE:-shelf-moderation:local}
-    build: ../UserAndModerationService/moderation-service
     depends_on:
       moderation-migrate:
         condition: service_completed_successfully

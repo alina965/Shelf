@@ -1,0 +1,45 @@
+# Compose loads this file automatically in the source checkout.
+# The test bundle ships its own override containing only versioned GHCR images.
+x-labels: &labels
+  org.opencontainers.image.source: ${SHELF_SOURCE:-https://github.com/alina965/Shelf}
+  org.opencontainers.image.revision: ${SHELF_REVISION:-local}
+  org.opencontainers.image.version: ${SHELF_VERSION:-local}
+
+services:
+  user-migrate:
+    volumes:
+      - ../UserAndModerationService/user-service/migrations/000001_init.sql:/migrations/init.sql:ro
+  user:
+    build:
+      context: ../UserAndModerationService/user-service
+      labels: *labels
+
+  moderation-migrate:
+    volumes:
+      - ../UserAndModerationService/moderation-service/migrations/000001_init.sql:/migrations/init.sql:ro
+  moderation:
+    build:
+      context: ../UserAndModerationService/moderation-service
+      labels: *labels
+
+  catalog:
+    build:
+      context: ../CatalogService/CatalogService
+      dockerfile: ../../deploy/dotnet.Dockerfile
+      args:
+        PROJECT: CatalogService
+      labels: *labels
+
+  collection:
+    build:
+      context: ../CollectionService
+      dockerfile: ../deploy/dotnet.Dockerfile
+      args:
+        PROJECT: CollectionService
+      labels: *labels
+
+  community:
+    build:
+      context: ../CommunityService
+      dockerfile: ../deploy/community.Dockerfile
+      labels: *labels
