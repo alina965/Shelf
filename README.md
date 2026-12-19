@@ -19,11 +19,22 @@ docker compose ps -a
 
 Проверьте [Nginx](http://127.0.0.1:8080/healthz) и [каталог через API](http://127.0.0.1:8080/api/v1/catalog/categories). Сервисы могут запускаться дольше шлюза. [Обновление, миграции, настройка хранилища и локальная сборка](deploy/README.md).
 
+## Подготовить исходники для локального запуска
+
+Сразу после `git clone` или обновления Shelf через `git pull` выполните из корня репозитория обе команды. Первая синхронизирует URL подмодулей, вторая заполняет их каталоги и подтягивает изменения из отслеживаемых веток.
+
+```sh
+git submodule sync --recursive
+git submodule update --init --recursive --remote --merge
+```
+
+Для сборки версий, зафиксированных в текущем коммите Shelf, используйте `git submodule update --init --recursive --checkout`. Инструкции по запуску Compose и совместимости подмодулей есть в [разделе о локальной сборке](deploy/README.md#локальная-сборка-для-разработчиков).
+
 ## Как выпускается версия
 
 [Workflow](.github/workflows/backend.yml) запускается при каждом push в `develop`. Четыре серверных подмодуля берутся по SHA из дерева Shelf. Обновление ветки отдельного сервиса попадёт в сборку после обновления указателя подмодуля в `develop`. Android и iOS для сборки не загружаются.
 
-Для ручного запуска выберите **Actions → Shelf backend → Run workflow**. Workflow собирает `develop`. [GitHub показывает эту кнопку](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow), когда файл workflow есть и в ветке по умолчанию. Пока его нет в `main`, можно выбрать **Re-run all jobs** в запуске `develop` или отправить уникальный тег на текущую вершину `develop` из клона Shelf.
+Для ручного запуска выберите **Actions → Shelf backend → Run workflow**. Workflow собирает `develop`. Повторить запуск можно кнопкой **Re-run all jobs**. Для нового запуска также можно отправить уникальный тег на текущую вершину `develop` из клона Shelf.
 
 ```sh
 git fetch origin develop

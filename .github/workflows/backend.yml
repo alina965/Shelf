@@ -32,7 +32,8 @@ jobs:
             exit 1
           fi
           modules=(UserAndModerationService CatalogService CollectionService CommunityService)
-          git submodule update --init --recursive -- "${modules[@]}"
+          git submodule sync --recursive -- "${modules[@]}"
+          git submodule update --init --recursive --checkout -- "${modules[@]}"
           git submodule status --recursive -- "${modules[@]}" | tee "$RUNNER_TEMP/submodules"
           if grep -q '^[+U-]' "$RUNNER_TEMP/submodules"; then
             echo "::error::Backend submodule revisions do not match Shelf."

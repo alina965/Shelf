@@ -23,11 +23,20 @@ docker compose ps -a
 
 ## Локальная сборка для разработчиков
 
-В клоне Shelf на ветке `develop` выполните команды ниже. Здесь `compose.override.yaml` задаёт контексты сборки и подключает SQL из подмодулей. Для первого запуска создайте `.env` как в шаге 3 выше или заполните копию `.env.example` отдельными случайными hex-строками для каждого пароля и токена.
+После клонирования Shelf или обновления через `git pull` выполните из корня репозитория обе команды. Они синхронизируют адреса, загружают исходники в каталоги подмодулей и подтягивают изменения из их веток.
 
 ```sh
-git submodule update --init --recursive -- UserAndModerationService CatalogService CollectionService CommunityService
+git submodule sync --recursive
+git submodule update --init --recursive --remote --merge
+```
+
+Чтобы собрать версии, зафиксированные в Shelf и используемые в CI, выполните `git submodule update --init --recursive --checkout` вместо обновления с `--remote --merge`. Коммит Community `2e0ae5d` из ветки сервиса не компилируется. Если вы уже выполнили обновление с `--remote`, вернитесь к закреплённой версии Community командой `git submodule update --init --recursive --checkout -- CommunityService`. Перед переключением сохраните свои локальные изменения, если они есть.
+
+Файл `compose.override.yaml` задаёт контексты сборки и подключает SQL из подмодулей. Перейдите в `deploy`. При первом запуске создайте `.env` как в шаге 3 выше, затем выполните команды Compose.
+
+```sh
 cd deploy
+# При первом запуске создайте .env по инструкции выше.
 docker compose config --quiet
 docker compose up -d --build
 ```
@@ -46,6 +55,8 @@ curl -fsS http://127.0.0.1:8080/api/v1/communities
 ```
 
 Для запроса с компьютера используйте `http://127.0.0.1:8080/api/v1`. Nginx сохраняет параметры запроса, убирает префикс перед User, Catalog, Collection и Moderation и сохраняет его для Community. Порты контейнеров сервисов и PostgreSQL доступны только в сетях Compose.
+
+В локальном режиме Nginx маршрутизирует `PATCH /api/v1/collections/{id}` и операции со статусами и оценками по `/api/v1/users/me/objects/{object_id}` в Collection. В текущей версии Collection для редактирования есть обработчик `PUT /api/v1/collections/{id}`. Обработчики для `PATCH`, получения взаимодействия с объектом, изменения статуса и оценки ещё отсутствуют.
 
 При инициализации тома PostgreSQL создаёт отдельную БД и роль для каждого сервиса. Контейнеры `user-migrate` и `moderation-migrate` применяют SQL из той же версии сервисов и штатно завершаются с кодом 0. В ZIP он находится в `migrations/`. Catalog и Collection применяют миграции EF Core при старте, Community использует Flyway. При подключении существующего тома изменение переменных паролей требует смены паролей ролей в PostgreSQL.
 
