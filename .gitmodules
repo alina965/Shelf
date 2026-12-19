@@ -1,18 +1,24 @@
 [submodule "Android"]
 	path = Android
 	url = https://github.com/winuwind/Shelf.git
+	branch = main
 [submodule "UserAndModerationService"]
 	path = UserAndModerationService
 	url = https://github.com/alina965/shelf-user-and-moderation-services.git
+	branch = main
 [submodule "CatalogService"]
 	path = CatalogService
 	url = https://github.com/Uvanko1/CatalogService.git
+	branch = main
 [submodule "CommunityService"]
 	path = CommunityService
 	url = https://github.com/MjolnirQ/Community.git
+	branch = main
 [submodule "IOS"]
 	path = IOS
 	url = https://github.com/a-ilgunov/Shelf-IOS-client
+	branch = main
 [submodule "CollectionService"]
 	path = CollectionService
 	url = https://github.com/Uvanko1/CollectionService.git
+	branch = main
