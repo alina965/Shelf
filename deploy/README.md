@@ -6,7 +6,7 @@
 
 1. В [Actions → Shelf backend](https://github.com/alina965/Shelf/actions/workflows/backend.yml) скачайте из **Artifacts** выбранного успешного запуска ZIP `shelf-sha-…`. Распакуйте в отдельную папку, откройте в ней терминал. В архиве должны быть оба файла `compose.yaml` и `compose.override.yaml`. Compose автоматически читает их вместе. В архиве второй файл фиксирует версию пяти образов.
 2. Для закрытых пакетов выполните `docker login ghcr.io -u ВАШ_ЛОГИН`. Введите [личный токен GitHub classic](https://github.com/settings/tokens/new?scopes=read:packages) с правом `read:packages` в запросе пароля. Пользователю нужен доступ **Read** к пакетам Shelf.
-3. Сгенерируйте секреты один раз. В PowerShell выполните `docker run --rm -v .:/work -w /work postgres:16-alpine sh init-env.sh`. В Linux, macOS или WSL — `sh init-env.sh`. Существующий `.env` сохраняется. При необходимости измените в нём `GATEWAY_PORT` до запуска.
+3. Сгенерируйте секреты один раз. В PowerShell выполните `.\init-env.ps1`, в Linux, macOS или WSL — `sh init-env.sh`. Существующий `.env` сохраняется. При необходимости измените в нём `GATEWAY_PORT` до запуска.
 
 ```sh
 docker compose config --quiet
@@ -40,6 +40,8 @@ docker compose ps -a
    sh init-env.sh
    sudo docker compose up -d --build
    ```
+
+   В PowerShell используйте `.\init-env.ps1` и запускайте Docker без `sudo`.
 
 4. Проверьте запуск.
 

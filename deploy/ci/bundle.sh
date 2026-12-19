@@ -6,7 +6,7 @@ dest=${1:?Pass a new output directory}
 : "${SHELF_REGISTRY:?}" "${SHELF_VERSION:?}"
 mkdir "$dest"
 mkdir "$dest"/{env,migrations,nginx,postgres}
-cp compose.yaml .env.example init-env.sh README.md "$dest/"
+cp compose.yaml .env.example init-env.sh init-env.ps1 README.md "$dest/"
 cp env/empty.env "$dest/env/"
 cp nginx/{nginx,server.local,proxy,messaging.disabled}.conf "$dest/nginx/"
 cp postgres/init.sql "$dest/postgres/"

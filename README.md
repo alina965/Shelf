@@ -22,6 +22,8 @@
    sudo docker compose up -d --build
    ```
 
+   В PowerShell используйте `.\init-env.ps1` и запускайте Docker без `sudo`.
+
 4. Проверьте запуск.
 
    ```sh
@@ -40,7 +42,7 @@
 
 1. Откройте [Actions → Shelf backend](https://github.com/alina965/Shelf/actions/workflows/backend.yml), выберите успешную сборку нужного коммита `develop`. В **Artifacts** скачайте `shelf-sha-…`, распакуйте ZIP в отдельную папку и откройте в ней терминал. В архиве есть только файлы развёртывания. Git, подмодули и SDK не нужны.
 2. Для закрытых пакетов выполните `docker login ghcr.io -u ВАШ_ЛОГИН`. В поле пароля введите личный токен GitHub **classic** с правом `read:packages`. Для общедоступных образов вход можно пропустить.
-3. Подготовьте `.env`. В PowerShell выполните `docker run --rm -v .:/work -w /work postgres:16-alpine sh init-env.sh`, в Linux, macOS или WSL — `sh init-env.sh`.
+3. Подготовьте `.env`. В PowerShell выполните `.\init-env.ps1`, в Linux, macOS или WSL — `sh init-env.sh`.
 4. Скачайте образы и запустите стенд.
 
 ```sh
