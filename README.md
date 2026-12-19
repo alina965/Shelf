@@ -2,6 +2,38 @@
 
 Мобильное приложение для коллекционирования. Серверный стенд включает User, Moderation, Catalog, Collection, Community, PostgreSQL и Nginx.
 
+## Локальный запуск после клонирования
+
+Для команд ниже нужны WSL, Docker с Linux-контейнерами, Docker Compose 2.24.4 или новее и Buildx. Если Docker доступен без `sudo`, его можно опустить.
+
+1. Откройте в WSL корень клона Shelf, где находится `.gitmodules`.
+2. Синхронизируйте адреса и загрузите закреплённые версии подмодулей.
+
+   ```sh
+   git submodule sync --recursive
+   git submodule update --init --recursive --checkout
+   ```
+
+3. Перейдите в `deploy`, создайте `.env` и запустите сборку.
+
+   ```sh
+   cd deploy
+   sh init-env.sh
+   sudo docker compose up -d --build
+   ```
+
+4. Проверьте запуск.
+
+   ```sh
+   sudo docker compose ps -a
+   curl -fsS http://127.0.0.1:8080/healthz
+   curl -fsS http://127.0.0.1:8080/api/v1/catalog/categories
+   ```
+
+   После запуска `/healthz` вернёт `{"status":"ok"}`, каталог — JSON. Для `user-migrate` и `moderation-migrate` статус `Exited (0)` означает успешное завершение миграций.
+
+Для повторного запуска из `deploy` достаточно `sudo docker compose up -d`. После `git pull` повторите шаги 2 и 3. Для `git submodule update --init --recursive --remote --merge` см. [обновление подмодулей](deploy/README.md#обновление-подмодулей).
+
 ## Запустить стенд для тестирования
 
 Понадобятся Docker с Linux-контейнерами и Compose 2.24.4 или новее. Запустите Docker перед началом.
@@ -18,17 +50,6 @@ docker compose ps -a
 ```
 
 Проверьте [Nginx](http://127.0.0.1:8080/healthz) и [каталог через API](http://127.0.0.1:8080/api/v1/catalog/categories). Сервисы могут запускаться дольше шлюза. [Обновление, миграции, настройка хранилища и локальная сборка](deploy/README.md).
-
-## Подготовить исходники для локального запуска
-
-Сразу после `git clone` или обновления Shelf через `git pull` выполните из корня репозитория обе команды. Первая синхронизирует URL подмодулей, вторая заполняет их каталоги и подтягивает изменения из отслеживаемых веток.
-
-```sh
-git submodule sync --recursive
-git submodule update --init --recursive --remote --merge
-```
-
-Для сборки версий, зафиксированных в текущем коммите Shelf, используйте `git submodule update --init --recursive --checkout`. Инструкции по запуску Compose и совместимости подмодулей есть в [разделе о локальной сборке](deploy/README.md#локальная-сборка-для-разработчиков).
 
 ## Как выпускается версия
 

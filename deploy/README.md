@@ -23,23 +23,46 @@ docker compose ps -a
 
 ## Локальная сборка для разработчиков
 
-После клонирования Shelf или обновления через `git pull` выполните из корня репозитория обе команды. Они синхронизируют адреса, загружают исходники в каталоги подмодулей и подтягивают изменения из их веток.
+Для команд ниже нужны WSL, Docker с Linux-контейнерами, Docker Compose 2.24.4 или новее и Buildx. Если Docker доступен без `sudo`, его можно опустить.
+
+1. Откройте в WSL корень клона Shelf, где находится `.gitmodules`.
+2. Синхронизируйте адреса и загрузите закреплённые версии подмодулей.
+
+   ```sh
+   git submodule sync --recursive
+   git submodule update --init --recursive --checkout
+   ```
+
+3. Перейдите в `deploy`, создайте `.env` и запустите сборку. Скрипт сохраняет существующий `.env`.
+
+   ```sh
+   cd deploy
+   sh init-env.sh
+   sudo docker compose up -d --build
+   ```
+
+4. Проверьте запуск.
+
+   ```sh
+   sudo docker compose ps -a
+   curl -fsS http://127.0.0.1:8080/healthz
+   curl -fsS http://127.0.0.1:8080/api/v1/catalog/categories
+   ```
+
+   После запуска `/healthz` вернёт `{"status":"ok"}`, каталог — JSON. Для `user-migrate` и `moderation-migrate` статус `Exited (0)` означает успешное завершение миграций.
+
+Для повторного запуска из `deploy` достаточно `sudo docker compose up -d`. После `git pull` повторите шаги 2 и 3.
+
+### Обновление подмодулей
+
+Из корня Shelf синхронизируйте адреса и подтяните коммиты из веток подмодулей.
 
 ```sh
 git submodule sync --recursive
 git submodule update --init --recursive --remote --merge
 ```
 
-Чтобы собрать версии, зафиксированные в Shelf и используемые в CI, выполните `git submodule update --init --recursive --checkout` вместо обновления с `--remote --merge`. Коммит Community `2e0ae5d` из ветки сервиса не компилируется. Если вы уже выполнили обновление с `--remote`, вернитесь к закреплённой версии Community командой `git submodule update --init --recursive --checkout -- CommunityService`. Перед переключением сохраните свои локальные изменения, если они есть.
-
-Файл `compose.override.yaml` задаёт контексты сборки и подключает SQL из подмодулей. Перейдите в `deploy`. При первом запуске создайте `.env` как в шаге 3 выше, затем выполните команды Compose.
-
-```sh
-cd deploy
-# При первом запуске создайте .env по инструкции выше.
-docker compose config --quiet
-docker compose up -d --build
-```
+Коммит Community `2e0ae5d` из ветки сервиса не компилируется. Если вы его подтянули, вернитесь к рабочей версии, закреплённой в Shelf, командой `git submodule update --init --recursive --checkout -- CommunityService`.
 
 Для изображений укажите адрес S3, разные закрытые бакеты и ключи Catalog и Community в переменных `CATALOG_S3_*` и `COMMUNITY_S3_*`. Для Yandex Object Storage адрес обоих бакетов начинается с `https://storage.yandexcloud.net`. С пустыми настройками можно проверить API без загрузки изображений.
 
