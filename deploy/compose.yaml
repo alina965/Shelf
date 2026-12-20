@@ -77,7 +77,10 @@ services:
       DATABASE_URL: "postgres://shelf_user:${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}@postgres:5432/user_db?sslmode=disable"
       JWT_SECRET: ${USER_JWT_SECRET:?Set USER_JWT_SECRET in .env}
       INTERNAL_SERVICE_TOKENS: >-
-        {"community":"${COMMUNITY_USER_TOKEN:?Set COMMUNITY_USER_TOKEN in .env}","moderation":"${MODERATION_USER_TOKEN:?Set MODERATION_USER_TOKEN in .env}"}
+        {"community":"${COMMUNITY_USER_TOKEN:?Set COMMUNITY_USER_TOKEN in .env}",
+        "moderation":"${MODERATION_USER_TOKEN:?Set MODERATION_USER_TOKEN in .env}",
+        "catalog":"${CATALOG_USER_TOKEN:?Run init-env to add CATALOG_USER_TOKEN}",
+        "collection":"${COLLECTION_USER_TOKEN:?Run init-env to add COLLECTION_USER_TOKEN}"}
 
   catalog:
     <<: *api
@@ -85,6 +88,13 @@ services:
     env_file: ${CATALOG_ENV_FILE:-./env/empty.env}
     environment:
       ConnectionStrings__CatalogDatabase: "Host=postgres;Port=5432;Database=catalog_db;Username=shelf_catalog;Password=${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}"
+      UserService__BaseUrl: http://user:8080
+      UserService__ServiceToken: ${CATALOG_USER_TOKEN:?Run init-env to add CATALOG_USER_TOKEN}
+      CollectionService__BaseUrl: http://collection:8080
+      CollectionService__ServiceToken: ${CATALOG_COLLECTION_TOKEN:?Run init-env to add CATALOG_COLLECTION_TOKEN}
+      InternalService__CollectionServiceToken: ${COLLECTION_CATALOG_TOKEN:?Run init-env to add COLLECTION_CATALOG_TOKEN}
+      InternalService__ModerationServiceToken: ${MODERATION_CATALOG_TOKEN:?Set MODERATION_CATALOG_TOKEN in .env}
+      InternalService__CommunityServiceToken: ${COMMUNITY_USER_TOKEN:?Set COMMUNITY_USER_TOKEN in .env}
       ObjectStorage__ServiceUrl: ${CATALOG_S3_ENDPOINT:-http://127.0.0.1:9}
       ObjectStorage__Region: ${CATALOG_S3_REGION:-ru-central1}
       ObjectStorage__BucketName: ${CATALOG_S3_BUCKET:-}
@@ -99,8 +109,10 @@ services:
       ConnectionStrings__CollectionDatabase: "Host=postgres;Port=5432;Database=collection_db;Username=shelf_collection;Password=${COLLECTION_DB_PASSWORD:?Set COLLECTION_DB_PASSWORD in .env}"
       CatalogService__BaseUrl: http://catalog:8080
       CatalogService__ResolveCatalogObjectsEndpoint: /internal/catalog/objects/resolve
-      CatalogService__ServiceToken: ${COLLECTION_CATALOG_TOKEN:-}
+      CatalogService__ServiceToken: ${COLLECTION_CATALOG_TOKEN:?Run init-env to add COLLECTION_CATALOG_TOKEN}
       UserService__BaseUrl: http://user:8080
+      UserService__ServiceToken: ${COLLECTION_USER_TOKEN:?Run init-env to add COLLECTION_USER_TOKEN}
+      InternalService__ServiceToken: ${CATALOG_COLLECTION_TOKEN:?Run init-env to add CATALOG_COLLECTION_TOKEN}
 
   community:
     <<: *api
