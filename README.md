@@ -11,7 +11,7 @@
 
    ```sh
    git submodule sync --recursive
-   git submodule update --init --recursive --checkout
+   git submodule update --init --recursive --remote --checkout
    ```
 
 3. Перейдите в `deploy`, создайте `.env` и запустите сборку.
