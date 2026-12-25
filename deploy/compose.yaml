@@ -135,6 +135,22 @@ services:
       - --s3.bucket=${COMMUNITY_S3_BUCKET:-community-images}
     volumes:
       - community-storage:/app/storage
+  community-storage-init:
+    image: alpine:3.21
+    user: root
+    volumes:
+      - community-storage:/app/storage
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /app/storage/orphan-files-cleanup
+        touch /app/storage/orphan-files-cleanup/keys.txt
+        if [ ! -f /app/storage/orphan-files-cleanup/cursor.txt ]; then
+          printf '0' > /app/storage/orphan-files-cleanup/cursor.txt
+        fi
+        chown -R 10001:10001 /app/storage/orphan-files-cleanup
+    restart: "no"
 
   moderation-migrate:
     <<: *sql-migration
